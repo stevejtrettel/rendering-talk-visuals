@@ -12,3 +12,7 @@ out/
 dist-pages
 demos/*/index.html
 demos/__pages
+
+# Interactive build (scripts/build-web.mjs)
+dist-web
+web/*/index.html

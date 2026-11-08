@@ -156,6 +156,7 @@ export default defineConfig({
       input: {
         index: path.resolve(ROOT, 'index.html'),
         demo: path.resolve(ROOT, 'demo.html'),
+        web: path.resolve(ROOT, 'web.html'),
       },
     },
   },

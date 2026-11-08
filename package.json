@@ -8,7 +8,8 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "video": "node scripts/encode.mjs"
+    "video": "node scripts/encode.mjs",
+    "build:web": "node scripts/build-web.mjs"
   },
   "devDependencies": {
     "@types/three": "^0.181.0",

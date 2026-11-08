@@ -44,6 +44,28 @@ object silently breaks that walk into two disconnected circuits.
 Someday: derive the discrete room from the continuous one with a `discretise()`
 step instead of keeping two functions in agreement by hand.
 
+## Two builds, and which one you are in
+
+- **`demos/`** — the deck. 43 one-shot clips, each one claim on a timeline,
+  exported to Keynote. Everything below about time, determinism and the
+  16:9 frame is about these.
+- **`web/`** — interactive pages that consolidate those clips and stand alone
+  on Steve's website. Same `src/`, different shell (`src/web/`), and the point
+  is the mouse: `radiance-2d` sweeps omega and `path-set` slides p only because
+  a slide cannot be clicked, so on a page those become things you drag. See
+  the README's "The interactive build".
+
+**Do not edit a `demos/` file to serve a `web/` one.** The consolidation is
+additive by Steve's instruction — the talk demos stay exactly as they are, and
+shared machinery gets *extracted* into `src/` rather than imported out of a
+demo folder. `src/spectra.ts` is the worked example: it is the band arithmetic
+`demos/metamerism` has inline, copied out rather than refactored, because that
+file is Steve's and the deck must not move when a web page changes.
+
+Shared additions to `src/` must stay opt-in and default to the talk's
+behaviour. `Stage`'s `fit: 'fill'` is the pattern: letterbox is still the
+default and every existing demo took the change without noticing.
+
 ## Verify visually before saying it works
 
 A demo that typechecks can still render black. Screenshot it.

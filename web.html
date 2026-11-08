@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>Interactive</title>
+    <style>
+      html, body { margin: 0; height: 100%; background: #000; }
+      #err {
+        position: fixed; inset: 0; display: none; place-content: center;
+        color: #b2543a; background: #000; padding: 40px;
+        font: 13px/1.6 ui-monospace, Menlo, monospace; white-space: pre-wrap;
+      }
+    </style>
+  </head>
+  <body>
+    <pre id="err"></pre>
+    <script type="module" src="/src/web/host.ts"></script>
+  </body>
+</html>

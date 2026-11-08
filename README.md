@@ -128,6 +128,66 @@ coordinates (y from −1 to +1, x from ∓16/9) drawn on top of the 3D image. Wo
 -space text swings around with the camera and changes size with distance, which
 is unreadable in a talk. The HUD is part of the canvas, so it exports.
 
+## The interactive build
+
+`demos/` is the deck: 43 one-shot clips, each a single claim on a timeline,
+exported to Keynote. `web/` is the other thing this repo makes — a handful of
+**interactive pages** that consolidate those clips and stand alone on a
+website.
+
+```bash
+npm run dev                        # http://localhost:5173/web.html — the index
+                                   # http://localhost:5173/web.html?w=<name>
+npm run build:web                  # → dist-web/, one directory per demo
+BASE=/ npm run build:web           # for a root-hosted deploy
+```
+
+Adding one is the same procedure as a talk demo: create `web/<name>/main.ts`
+and it appears on the index. Add a title and blurb in `src/web/registry.ts`.
+
+The difference is what the demo is *for*. A slide cannot be clicked, so the
+talk's demos animate the one variable a viewer would otherwise reach for —
+`radiance-2d` sweeps omega, `path-set` slides p, `state-space-room` runs a
+cursor across the array. On a page the visitor does that themselves, and
+several clips collapse into one object you move around in. `src/web/pointer.ts`
+is where that happens.
+
+```ts
+import { createWebDemo } from '@/web';
+
+const { stage, panel, drag } = createWebDemo({
+  title: 'Spectra, Metamers and the Eye',
+  subtitle: 'the response map, and the 94 dimensions it cannot see',
+  about: ['One paragraph per string. *Starred* words come out bold.'],
+  camera: 'ortho',
+  content: { halfWidth: 8, halfHeight: 4.3 },   // kept in frame at any aspect
+});
+
+drag.add({ get: () => handlePos, set: (p) => { handlePos.copy(p); } });
+panel.slider('walk', { min: -1, max: 1, value: 0 }, (v) => { walk = v; });
+```
+
+Three things differ from a talk demo, and nothing else does:
+
+- **The stage fills the page instead of locking 16:9.** `fit: 'fill'` in
+  `src/stage.ts`, which `createWebDemo` sets for you. `content` names the world
+  box that must stay visible and the camera widens on whichever axis the window
+  is short of, so a narrow window gets margin rather than a cropped half.
+  Nothing is ever clipped. Line widths still mean "pixels at 1080p" — a
+  fraction of the frame's height — at every aspect.
+- **Controls are a strip, not lil-gui** (`src/web/panel.ts`): sliders, segmented
+  choices, toggles, buttons and readouts, with hit targets sized for a thumb.
+  Every control has `.set()` and `.show()`, so a *reset* button can move the
+  demo's own sliders.
+- **There is no capture UI**, since a visitor has no dev server to write to.
+  But `S` and `V` are still bound and the demos are still pure functions of `t`,
+  so running one under `npm run dev` and pressing `V` renders an mp4 exactly as
+  a talk demo does. A web demo can be pulled into a future deck unchanged.
+
+A dense diagram has a width below which every line is on screen and nobody can
+read any of them. Pass `minWidth` (default 700 CSS px) and the page says so
+rather than shrinking silently.
+
 ## Comparing two demos side by side
 
 Demos meant to be compared (`riemann-2d` and `monte-carlo-2d`) are separate
@@ -155,6 +215,9 @@ src/sampling.ts        seeded RNG + inverse-CDF densities (importance sampling)
 src/capture.ts         stills and frame-stepped video
 src/ui.ts              lil-gui panel and keyboard shortcuts
 src/registry.ts        demo discovery + optional titles for the index page
+src/spectra.ts         the sampled band as an inner product space — metamers, kernels
+src/web/               the interactive shell: fill-mode page, control strip, drag handles
+web/<name>/main.ts     one interactive page, self-contained
 vite.config.ts         dev middleware that writes frames and runs ffmpeg
 ```
 

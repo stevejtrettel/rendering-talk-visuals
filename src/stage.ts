@@ -36,6 +36,29 @@ export interface StageOptions {
   controls?: boolean;
   /** Scene background. Default black. */
   background?: number;
+
+  /**
+   * How the canvas sits in the page.
+   *
+   * `'letterbox'` (default) is the talk: a locked 16:9 box centred in the
+   * window with black bars, so what you frame is exactly what lands in Keynote.
+   *
+   * `'fill'` is the web build in `web/`. The canvas takes whatever box the page
+   * gives it at whatever aspect the browser happens to be, which a slide never
+   * has to cope with and a phone in portrait always does. Nothing is cropped:
+   * `content` names the world box that must stay visible and the camera widens
+   * to fit it, so a narrow window gets margin rather than a missing half.
+   */
+  fit?: 'letterbox' | 'fill';
+
+  /** Where to put the canvas. Default `document.body`. */
+  mount?: HTMLElement;
+
+  /**
+   * In `fill` mode, the world-space box the camera must keep in frame, as
+   * half-extents. The demo lays out against this and stops caring about aspect.
+   */
+  content?: { halfWidth: number; halfHeight: number };
 }
 
 /** Fixed export resolution. 16:9 throughout, so preview and export agree. */
@@ -73,6 +96,13 @@ export class Stage {
    */
   captureEnd?: number;
 
+  /**
+   * The frame's width over its height, live. 16:9 in letterbox mode, whatever
+   * the page is in fill mode. Demos that place things against the edge of the
+   * frame read this rather than assuming ASPECT.
+   */
+  aspect = ASPECT;
+
   private frameFns: FrameFn[] = [];
   private _hud?: THREE.Scene;
   private _hudCamera?: THREE.OrthographicCamera;
@@ -80,6 +110,13 @@ export class Stage {
   private running = false;
   private lastWall = 0;
   private resizeObs?: ResizeObserver;
+  private readonly fit: 'letterbox' | 'fill';
+  private readonly mount: HTMLElement;
+  private content?: { halfWidth: number; halfHeight: number };
+  /** Distance from camera to target, held fixed while the fov widens to fit. */
+  private perspDist = 1;
+  /** The fov the demo asked for, before fitting widened it. */
+  private authoredFov = 40;
 
   constructor(opts: StageOptions = {}) {
     const {
@@ -91,14 +128,30 @@ export class Stage {
       lights = true,
       controls = true,
       background = BACKGROUND,
+      fit = 'letterbox',
+      mount = document.body,
+      content,
     } = opts;
 
     this.orthoHeight = orthoHeight;
+    this.fit = fit;
+    this.mount = mount;
+    // Without an explicit content box, keep what the demo authored: an ortho
+    // demo's own half-height, or the vertical extent its fov gives at the
+    // target. Either way 16:9 reproduces the letterboxed framing exactly, and
+    // anything narrower widens rather than crops.
+    this.content = content;
     this.scene.background = new THREE.Color(background);
 
     this.canvas = document.createElement('canvas');
     this.canvas.id = 'stage';
-    document.body.appendChild(this.canvas);
+    if (fit === 'fill') {
+      // Block layout inside the mount, rather than the absolutely positioned
+      // box the letterbox needs. `display: block` kills the inline-element
+      // descender gap that otherwise makes the page scroll by four pixels.
+      Object.assign(this.canvas.style, { display: 'block', width: '100%', height: '100%' });
+    }
+    mount.appendChild(this.canvas);
 
     this.renderer = new THREE.WebGLRenderer({
       canvas: this.canvas,
@@ -118,8 +171,10 @@ export class Stage {
     } else {
       this.camera = new THREE.PerspectiveCamera(fov, ASPECT, 0.01, 2000);
       this.camera.position.set(...position);
+      this.authoredFov = fov;
     }
     this.camera.lookAt(...target);
+    this.perspDist = Math.max(this.camera.position.distanceTo(new THREE.Vector3(...target)), 1e-3);
 
     if (controls) {
       this.controls = new OrbitControls(this.camera, this.canvas);
@@ -152,7 +207,9 @@ export class Stage {
     (window as any).__stage = this;
     window.addEventListener('resize', () => this.resize());
     this.resizeObs = new ResizeObserver(() => this.resize());
-    this.resizeObs.observe(document.body);
+    // In fill mode the canvas tracks its own container, which can change size
+    // without the window doing anything — a control panel opening, say.
+    this.resizeObs.observe(fit === 'fill' ? mount : document.body);
   }
 
   /** Register a per-frame callback. Called with (t, dt) in seconds. */
@@ -172,6 +229,7 @@ export class Stage {
    * matches the CSS box times devicePixelRatio, so the preview is crisp.
    */
   private resize(): void {
+    if (this.fit === 'fill') return this.resizeFill();
     const pad = 0;
     const availW = window.innerWidth - pad;
     const availH = window.innerHeight - pad;
@@ -189,6 +247,71 @@ export class Stage {
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     this.renderer.setSize(w, h, false);
     // Aspect is locked at 16:9, so the camera never needs adjusting on resize.
+  }
+
+  /**
+   * Fill the mount, at whatever aspect it happens to be, keeping `content` in
+   * frame. The camera widens on the axis the window is short of, so a portrait
+   * phone sees the whole picture with margin above and below rather than a
+   * cropped middle.
+   *
+   * Line widths are authored against 1080p — a fraction of the frame's height.
+   * Handing the line materials `1080 × aspect` by `1080` rather than the real
+   * drawing buffer keeps that meaning at every window size and pixel ratio,
+   * which is the same contract the letterboxed stage gets by pinning to the
+   * export size.
+   */
+  private resizeFill(): void {
+    const w = Math.max(this.mount.clientWidth, 1);
+    const h = Math.max(this.mount.clientHeight, 1);
+    this.aspect = w / h;
+
+    const box = this.content ?? this.authoredContent();
+    // Half-height that keeps the whole content box inside the frame.
+    const halfH = Math.max(box.halfHeight, box.halfWidth / this.aspect);
+
+    if (this.camera instanceof THREE.OrthographicCamera) {
+      this.camera.left = -halfH * this.aspect;
+      this.camera.right = halfH * this.aspect;
+      this.camera.top = halfH;
+      this.camera.bottom = -halfH;
+      this.camera.updateProjectionMatrix();
+    } else {
+      this.camera.aspect = this.aspect;
+      // Widen the fov instead of pulling the camera back, so a scene that has
+      // been orbited keeps its viewpoint and only its framing changes.
+      this.camera.fov = (2 * Math.atan(halfH / this.perspDist) * 180) / Math.PI;
+      this.camera.updateProjectionMatrix();
+    }
+
+    if (this._hudCamera) {
+      this._hudCamera.left = -this.aspect;
+      this._hudCamera.right = this.aspect;
+      this._hudCamera.updateProjectionMatrix();
+    }
+
+    setLineResolution(EXPORT_H * this.aspect, EXPORT_H);
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    this.renderer.setSize(w, h, false);
+  }
+
+  /** The content box a demo gets when it names none: its own 16:9 framing. */
+  private authoredContent(): { halfWidth: number; halfHeight: number } {
+    const halfHeight =
+      this.camera instanceof THREE.OrthographicCamera
+        ? this.orthoHeight
+        : this.perspDist * Math.tan((this.authoredFov * Math.PI) / 360);
+    return { halfWidth: halfHeight * ASPECT, halfHeight };
+  }
+
+  /**
+   * Change the world box the camera keeps in frame. Fill mode only — a demo
+   * whose layout grows when a panel opens calls this and lets the camera catch
+   * up, rather than doing its own arithmetic on the aspect.
+   */
+  setContent(halfWidth: number, halfHeight: number): void {
+    this.content = { halfWidth, halfHeight };
+    this.resize();
   }
 
   /**
@@ -228,7 +351,7 @@ export class Stage {
   get hud(): THREE.Scene {
     if (!this._hud) {
       this._hud = new THREE.Scene();
-      this._hudCamera = new THREE.OrthographicCamera(-ASPECT, ASPECT, 1, -1, -100, 100);
+      this._hudCamera = new THREE.OrthographicCamera(-this.aspect, this.aspect, 1, -1, -100, 100);
       this._hudCamera.position.z = 10;
     }
     return this._hud;
@@ -287,11 +410,17 @@ export class Stage {
 
     this.renderer.setPixelRatio(1);
     this.renderer.setSize(EXPORT_W, EXPORT_H, false);
+    // Letterbox mode pins line widths to the export size already, so this is a
+    // no-op there. Fill mode sizes them to the live aspect, and an export is
+    // 16:9 regardless — without this a still shot from a portrait window comes
+    // back with lines of the wrong weight.
+    setLineResolution(EXPORT_W, EXPORT_H);
     try {
       return await fn();
     } finally {
       this.renderer.setPixelRatio(pr);
       this.renderer.setSize(size.x, size.y, false);
+      if (this.fit === 'fill') setLineResolution(EXPORT_H * this.aspect, EXPORT_H);
       this.canvas.style.width = width;
       this.canvas.style.height = height;
       this.render();
