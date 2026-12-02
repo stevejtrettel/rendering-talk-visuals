@@ -1,0 +1,6 @@
+{
+  "extends": "../tsconfig.json",
+  "compilerOptions": { "baseUrl": "..", "paths": { "@": ["./src/index.ts"], "@/*": ["./src/*"] } },
+  "include": ["./**/*.ts", "../src/types/**/*"],
+  "exclude": ["dist", "_data", "_shell/spectra-and-metamers.stash.ts"]
+}

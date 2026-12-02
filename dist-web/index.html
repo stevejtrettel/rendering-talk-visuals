@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Interactive</title>
+  <style>
+    :root { --bg:#000; --bone:#d9d1c2; --ash:#9a9287; --deep:#3d4750; --ochre:#d4a63f; }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; padding: 56px 32px 80px; background: var(--bg); color: var(--bone);
+      font: 15px/1.6 ui-sans-serif, -apple-system, "Helvetica Neue", sans-serif;
+    }
+    main { max-width: 780px; margin: 0 auto; }
+    h1 { font-size: 24px; font-weight: 600; margin: 0 0 6px; letter-spacing: -0.01em; }
+    .lede { color: var(--ash); font-size: 14px; margin: 0 0 36px; }
+    a.card {
+      display: block; padding: 18px 20px; margin-bottom: 12px;
+      background: #0e1214; border: 1px solid var(--deep); border-radius: 8px;
+      text-decoration: none; color: inherit;
+      transition: border-color 120ms, transform 120ms, background 120ms;
+    }
+    a.card:hover { border-color: var(--ochre); background: #14191c; transform: translateY(-2px); }
+    .card .name { font-weight: 600; margin-bottom: 5px; }
+    .card .blurb { color: var(--ash); font-size: 13.5px; }
+  </style>
+</head>
+
+<body>
+  <main>
+    <h1>Interactive</h1>
+    <p class="lede">Pictures from a talk on the mathematics of rendering, rebuilt as things you can take hold of.</p>
+      <a class="card" href="/spectra-and-metamers/">
+        <div class="name">Spectra, Metamers and the Eye</div>
+        <div class="blurb">Draw a spectrum and watch three numbers come out of it. Then walk the fibre: a curve that changes shape completely while the colour does not move at all, until you change the lamp.</div>
+      </a>
+  </main>
+</body>
+
+</html>
